@@ -68,6 +68,7 @@ module AiAdapters
         stderr_output = stderr_thread.value
 
         exit_status = wait_thr.value
+        stdin_error = stdin_thread.value
         elapsed = monotonic_now - started_at
 
         # Check for no assistant messages produced
@@ -88,6 +89,11 @@ module AiAdapters
         unless exit_status.success?
           detail = stderr_tail(stderr_output) || "no stderr output"
           raise Error, "Pi exited with code #{exit_status.exitstatus}: #{detail}"
+        end
+
+        if stdin_error
+          Rails.logger.error("Pi prompt write failed: #{stdin_error.full_message}")
+          raise Error, "Pi closed stdin before consuming the complete prompt: #{stdin_error.message}"
         end
 
         tokens = aggregate_tokens(message_usages)
@@ -120,8 +126,9 @@ module AiAdapters
     def start_stdin_writer(stdin, prompt)
       Thread.new do
         stdin.write(prompt) unless prompt.empty?
-      rescue Errno::EPIPE, IOError
-        # The child exited or closed stdin before consuming the full prompt.
+        nil
+      rescue Errno::EPIPE, IOError => e
+        e
       ensure
         close_io(stdin)
       end

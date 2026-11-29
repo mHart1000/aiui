@@ -296,6 +296,34 @@ class AiAdapters::PiAdapterTest < ActiveSupport::TestCase
     end
   end
 
+  test "rejects a successful process result when the prompt write fails" do
+    large_prompt = "x" * 512_000
+    child_script = <<~RUBY
+      require "json"
+
+      STDIN.close
+      STDOUT.sync = true
+      puts({
+        type: "message_update",
+        assistantMessageEvent: { type: "text_delta", delta: "answered without prompt" }
+      }.to_json)
+      puts({
+        type: "message_end",
+        message: { role: "assistant", stopReason: "stop", usage: { input: 0, output: 3 } }
+      }.to_json)
+    RUBY
+
+    adapter = AiAdapters::PiAdapter.new(repo_path: "/tmp", session_id: "123")
+    command = [ RbConfig.ruby, "-e", child_script ]
+
+    adapter.stub(:build_command, command) do
+      error = assert_raises(AiAdapters::PiAdapter::Error) do
+        adapter.chat(messages: [ { role: "user", content: large_prompt } ])
+      end
+      assert_includes error.message, "before consuming the complete prompt"
+    end
+  end
+
   test "terminates the subprocess when the streaming callback disconnects" do
     child_pid = nil
 
