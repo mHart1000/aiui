@@ -43,19 +43,22 @@ class Api::ProjectsControllerTest < ActionDispatch::IntegrationTest
     second.rewind
     uploads = [
       Rack::Test::UploadedFile.new(first.path, "text/plain", original_filename: "brief.txt"),
-      Rack::Test::UploadedFile.new(second.path, "text/markdown", original_filename: "notes.md")
+      Rack::Test::UploadedFile.new(second.path, "text/markdown", original_filename: "notes.md"),
+      fixture_file_upload("small.png", "image/png")
     ]
 
     patch "/api/projects/#{@project.id}", params: { project: { context_files: uploads } }, headers: @headers
     assert_response :success
-    assert_equal [ "brief.txt", "notes.md" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "brief.txt", "notes.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
+    assert response.parsed_body["context_files"].last["image"]
     sources = @project.reload.context_file_sources
     assert_equal [ "First project context", "Second project context" ], sources.pluck("text")
 
     patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ sources.first.fetch("id") ] } }, headers: @headers
     assert_response :success
-    assert_equal [ "notes.md" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "notes.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
     assert_equal [ "Second project context" ], @project.reload.context_file_sources.pluck("text")
+    assert_equal 1, @project.context_images.count
   ensure
     first&.close!
     second&.close!

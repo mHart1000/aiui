@@ -35,6 +35,11 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
       { "id" => SecureRandom.uuid, "filename" => "brief.txt", "text" => "Original project fact" },
       { "id" => SecureRandom.uuid, "filename" => "notes.md", "text" => "Second project fact" }
     ])
+    project.context_images.attach(
+      io: File.open(Rails.root.join("test/fixtures/files/small.png")),
+      filename: "small.png",
+      content_type: "image/png"
+    )
     conversation = @user.conversations.create!(project: project)
     controller = build_controller(conversation, regenerating: false)
 
@@ -42,6 +47,7 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
     project.update!(context_file_sources: [
       { "id" => SecureRandom.uuid, "filename" => "changed.txt", "text" => "Changed project fact" }
     ])
+    project.context_images.purge
     second = controller.send(:create_user_message!, conversation, "Second", [], [], model_code: nil)
 
     assert_equal [
@@ -49,6 +55,8 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
       { "filename" => "notes.md", "text" => "Second project fact" }
     ], first.project_sources
     assert_empty second.project_sources
+    assert_equal [ "small.png" ], first.reload.images.map { |image| image.filename.to_s }
+    assert_empty second.images
     assert_includes conversation.messages_for_ai.first[:content], "Original project fact"
     refute_includes conversation.messages_for_ai.first[:content], "Changed project fact"
   end

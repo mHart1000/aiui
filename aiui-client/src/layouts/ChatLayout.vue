@@ -122,16 +122,16 @@
             multiple
             append
             use-chips
-            accept=".pdf,.txt,.md,.markdown,.docx,.json"
+            accept="image/png,image/jpeg,image/webp,.pdf,.txt,.md,.markdown,.docx,.json"
             label="Add project context files"
             :max-file-size="projectLimits.context_file_bytes"
-            hint="Added to the first message of each new conversation. PDF, TXT, Markdown, DOCX, or JSON."
+            hint="Added to the first message of each new conversation. Images, PDF, TXT, Markdown, DOCX, or JSON."
             @rejected="onProjectContextFileRejected"
           >
             <template #prepend><q-icon name="attach_file" /></template>
           </q-file>
           <div v-for="file in retainedProjectContextFiles" :key="file.id" class="row items-center no-wrap q-gutter-sm">
-            <q-chip icon="description" class="ellipsis">{{ file.filename }}</q-chip>
+            <q-chip :icon="file.image ? 'image' : 'description'" class="ellipsis">{{ file.filename }}</q-chip>
             <q-btn flat round dense color="negative" icon="delete" :aria-label="`Remove ${file.filename}`" :disable="savingProject" @click="markProjectContextFileForRemoval(file.id)" />
           </div>
           <q-checkbox v-model="projectDraft.pi_mode" label="Pi mode" @update:model-value="loadPiModels" />
