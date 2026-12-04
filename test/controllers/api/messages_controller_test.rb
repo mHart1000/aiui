@@ -21,11 +21,36 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
   end
 
   def teardown
+    ActiveStorage::Attachment.delete_all
+    ActiveStorage::Blob.delete_all
     Message.delete_all
     Conversation.delete_all
     Skill.delete_all
     Project.delete_all
     User.delete_all
+  end
+
+  test "snapshots the project file only onto the first user message" do
+    project = @user.projects.create!(name: "File project", context_file_sources: [
+      { "id" => SecureRandom.uuid, "filename" => "brief.txt", "text" => "Original project fact" },
+      { "id" => SecureRandom.uuid, "filename" => "notes.md", "text" => "Second project fact" }
+    ])
+    conversation = @user.conversations.create!(project: project)
+    controller = build_controller(conversation, regenerating: false)
+
+    first = controller.send(:create_user_message!, conversation, "First", [], [], model_code: nil)
+    project.update!(context_file_sources: [
+      { "id" => SecureRandom.uuid, "filename" => "changed.txt", "text" => "Changed project fact" }
+    ])
+    second = controller.send(:create_user_message!, conversation, "Second", [], [], model_code: nil)
+
+    assert_equal [
+      { "filename" => "brief.txt", "text" => "Original project fact" },
+      { "filename" => "notes.md", "text" => "Second project fact" }
+    ], first.project_sources
+    assert_empty second.project_sources
+    assert_includes conversation.messages_for_ai.first[:content], "Original project fact"
+    refute_includes conversation.messages_for_ai.first[:content], "Changed project fact"
   end
 
   # Build a minimal controller instance with enough stubbing to run

@@ -95,9 +95,19 @@ module Api
     end
 
     def create_user_message!(conversation, content, processed_images, processed_pdfs, model_code:)
-      conversation.transaction do
+      conversation.with_lock do
         conversation.apply_model_code(model_code)
-        message = conversation.messages.build(role: "user", content: content, pdf_sources: processed_pdfs.map(&:source))
+        project_sources = if conversation.messages.none? && conversation.project&.context_file_sources.present?
+          conversation.project.context_file_sources.map { |source| source.slice("filename", "text") }
+        else
+          []
+        end
+        message = conversation.messages.build(
+          role: "user",
+          content: content,
+          pdf_sources: processed_pdfs.map(&:source),
+          project_sources: project_sources
+        )
         message.images.attach(processed_images.map(&:attachable))
         message.save!
         message

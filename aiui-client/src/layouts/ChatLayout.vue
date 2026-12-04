@@ -115,6 +115,25 @@
         <q-card-section class="q-gutter-md">
           <q-input v-model="projectDraft.name" outlined autofocus label="Project name" :maxlength="projectLimits.name" counter />
           <q-input v-model="projectDraft.description" outlined type="textarea" label="Project description" :maxlength="projectLimits.description" counter hint="Shared with every conversation in this project on subsequent turns." />
+          <q-file
+            v-model="projectContextFiles"
+            outlined
+            clearable
+            multiple
+            append
+            use-chips
+            accept=".pdf,.txt,.md,.markdown,.docx,.json"
+            label="Add project context files"
+            :max-file-size="projectLimits.context_file_bytes"
+            hint="Added to the first message of each new conversation. PDF, TXT, Markdown, DOCX, or JSON."
+            @rejected="onProjectContextFileRejected"
+          >
+            <template #prepend><q-icon name="attach_file" /></template>
+          </q-file>
+          <div v-for="file in retainedProjectContextFiles" :key="file.id" class="row items-center no-wrap q-gutter-sm">
+            <q-chip icon="description" class="ellipsis">{{ file.filename }}</q-chip>
+            <q-btn flat round dense color="negative" icon="delete" :aria-label="`Remove ${file.filename}`" :disable="savingProject" @click="markProjectContextFileForRemoval(file.id)" />
+          </div>
           <q-checkbox v-model="projectDraft.pi_mode" label="Pi mode" @update:model-value="loadPiModels" />
           <q-input v-if="projectDraft.pi_mode" v-model="projectDraft.repo_path" outlined icon="folder" label="Repo path" hint="Local directory Pi can inspect for this project."
             placeholder="/home/user/dev/myproject" />
@@ -148,7 +167,7 @@
     <q-dialog :model-value="!!projectToDelete" @update:model-value="value => { if (!value) projectToDelete = null }" persistent>
       <q-card class="responsive-dialog" style="width: 400px">
         <q-card-section class="text-h6">Delete project?</q-card-section>
-        <q-card-section>Delete “{{ projectToDelete?.name }}” and its description? Its conversations will be kept.</q-card-section>
+        <q-card-section>Delete “{{ projectToDelete?.name }}”, its description, and its context files? Its conversations will be kept.</q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Cancel" :disable="savingProject" @click="projectToDelete = null" />
           <q-btn label="Delete" :loading="savingProject" @click="deleteProject" />
@@ -227,7 +246,9 @@ export default {
     projectLimits: {},
     projectEditorOpen: false,
     editingProjectId: null,
-    projectDraft: { name: '', description: '', pi_mode: false, repo_path: '', pi_model: '', skill_ids: [] },
+    projectDraft: { name: '', description: '', pi_mode: false, repo_path: '', pi_model: '', skill_ids: [], context_files: [] },
+    projectContextFiles: [],
+    removedProjectContextFileIds: [],
     piModels: [],
     loadingPiModels: false,
     projectSkillsOpen: false,
@@ -266,6 +287,9 @@ export default {
     }
   }),
   computed: {
+    retainedProjectContextFiles () {
+      return this.projectDraft.context_files.filter(file => !this.removedProjectContextFileIds.includes(file.id))
+    },
     projectNames () {
       return Object.fromEntries(this.projects.map(project => [project.id, project.name]))
     },
@@ -333,7 +357,9 @@ export default {
     },
     editProject(project = null) {
       this.editingProjectId = project?.id || null
-      this.projectDraft = { name: project?.name || '', description: project?.description || '', pi_mode: Boolean(project?.pi_mode), repo_path: project?.repo_path || '', pi_model: project?.pi_model || '', skill_ids: [...(project?.skill_ids || [])] }
+      this.projectDraft = { name: project?.name || '', description: project?.description || '', pi_mode: Boolean(project?.pi_mode), repo_path: project?.repo_path || '', pi_model: project?.pi_model || '', skill_ids: [...(project?.skill_ids || [])], context_files: [...(project?.context_files || [])] }
+      this.projectContextFiles = []
+      this.removedProjectContextFileIds = []
       this.projectError = ''
       this.projectEditorOpen = true
       if (this.projectDraft.pi_mode) this.loadPiModels(true)
@@ -355,7 +381,16 @@ export default {
       this.savingProject = true
       this.projectError = ''
       try {
-        const payload = { project: this.projectDraft }
+        const payload = new FormData()
+        payload.append('project[name]', this.projectDraft.name)
+        payload.append('project[description]', this.projectDraft.description)
+        payload.append('project[pi_mode]', String(this.projectDraft.pi_mode))
+        payload.append('project[repo_path]', this.projectDraft.repo_path)
+        payload.append('project[pi_model]', this.projectDraft.pi_model)
+        this.projectDraft.skill_ids.forEach(id => payload.append('project[skill_ids][]', id))
+        if (!this.projectDraft.skill_ids.length) payload.append('project[skill_ids][]', '')
+        this.projectContextFiles.forEach(file => payload.append('project[context_files][]', file))
+        this.removedProjectContextFileIds.forEach(id => payload.append('project[remove_context_file_ids][]', id))
         if (this.editingProjectId) await api.patch(`/api/projects/${this.editingProjectId}`, payload)
         else await api.post('/api/projects', payload)
         await this.getProjects()
@@ -367,6 +402,12 @@ export default {
       } finally {
         this.savingProject = false
       }
+    },
+    onProjectContextFileRejected() {
+      this.projectError = `Project files must be one of the supported formats and no larger than ${Math.round(this.projectLimits.context_file_bytes / 1024 / 1024)} MiB.`
+    },
+    markProjectContextFileForRemoval(id) {
+      this.removedProjectContextFileIds.push(id)
     },
     async deleteProject() {
       if (this.savingProject || !this.projectToDelete) return

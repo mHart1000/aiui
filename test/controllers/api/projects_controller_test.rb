@@ -34,6 +34,33 @@ class Api::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "", @project.reload.description
   end
 
+  test "uploads serializes and individually removes project context files" do
+    first = Tempfile.new([ "project", ".txt" ])
+    first.write("First project context")
+    first.rewind
+    second = Tempfile.new([ "project", ".md" ])
+    second.write("Second project context")
+    second.rewind
+    uploads = [
+      Rack::Test::UploadedFile.new(first.path, "text/plain", original_filename: "brief.txt"),
+      Rack::Test::UploadedFile.new(second.path, "text/markdown", original_filename: "notes.md")
+    ]
+
+    patch "/api/projects/#{@project.id}", params: { project: { context_files: uploads } }, headers: @headers
+    assert_response :success
+    assert_equal [ "brief.txt", "notes.md" ], response.parsed_body["context_files"].pluck("filename")
+    sources = @project.reload.context_file_sources
+    assert_equal [ "First project context", "Second project context" ], sources.pluck("text")
+
+    patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ sources.first.fetch("id") ] } }, headers: @headers
+    assert_response :success
+    assert_equal [ "notes.md" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "Second project context" ], @project.reload.context_file_sources.pluck("text")
+  ensure
+    first&.close!
+    second&.close!
+  end
+
   test "pi mode requires a repo path and preserves its settings when disabled" do
     patch "/api/projects/#{@project.id}", params: { project: { pi_mode: true } }, headers: @headers, as: :json
     assert_response :unprocessable_entity
