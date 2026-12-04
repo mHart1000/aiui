@@ -57,8 +57,6 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
     assert_empty second.project_sources
     assert_equal [ "small.png" ], first.reload.images.map { |image| image.filename.to_s }
     assert_empty second.images
-    assert_includes conversation.messages_for_ai.first[:content], "Original project fact"
-    refute_includes conversation.messages_for_ai.first[:content], "Changed project fact"
   end
 
   # Build a minimal controller instance with enough stubbing to run

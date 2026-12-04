@@ -35,33 +35,28 @@ class Api::ProjectsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "uploads serializes and individually removes project context files" do
-    first = Tempfile.new([ "project", ".txt" ])
-    first.write("First project context")
-    first.rewind
-    second = Tempfile.new([ "project", ".md" ])
-    second.write("Second project context")
-    second.rewind
     uploads = [
-      Rack::Test::UploadedFile.new(first.path, "text/plain", original_filename: "brief.txt"),
-      Rack::Test::UploadedFile.new(second.path, "text/markdown", original_filename: "notes.md"),
+      fixture_file_upload("sample.txt", "text/plain"),
+      fixture_file_upload("sample.md", "text/markdown"),
       fixture_file_upload("small.png", "image/png")
     ]
 
     patch "/api/projects/#{@project.id}", params: { project: { context_files: uploads } }, headers: @headers
     assert_response :success
-    assert_equal [ "brief.txt", "notes.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "sample.txt", "sample.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
     assert response.parsed_body["context_files"].last["image"]
+    image_id = response.parsed_body["context_files"].last.fetch("id")
     sources = @project.reload.context_file_sources
-    assert_equal [ "First project context", "Second project context" ], sources.pluck("text")
+    assert_equal [ "plain text fixture sentinel SENTINEL123", "# Title\n\nMarkdown body SENTINEL456" ], sources.pluck("text")
 
     patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ sources.first.fetch("id") ] } }, headers: @headers
     assert_response :success
-    assert_equal [ "notes.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
-    assert_equal [ "Second project context" ], @project.reload.context_file_sources.pluck("text")
-    assert_equal 1, @project.context_images.count
-  ensure
-    first&.close!
-    second&.close!
+    assert_equal [ "sample.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "# Title\n\nMarkdown body SENTINEL456" ], @project.reload.context_file_sources.pluck("text")
+
+    patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ image_id ] } }, headers: @headers
+    assert_response :success
+    assert_equal [ "sample.md" ], response.parsed_body["context_files"].pluck("filename")
   end
 
   test "pi mode requires a repo path and preserves its settings when disabled" do

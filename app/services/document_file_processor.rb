@@ -18,7 +18,7 @@ class DocumentFileProcessor
     ".json" => "json"
   }.freeze
 
-  Result = Data.define(:filename, :text, :format) do
+  Result = Data.define(:filename, :text) do
     def source
       { "filename" => filename, "text" => text }
     end
@@ -53,7 +53,7 @@ class DocumentFileProcessor
     text = extract(format).to_s.strip
     raise Error, "The document does not contain extractable text." if text.blank?
 
-    Result.new(filename: sanitized_filename, text: text[0, @max_text_chars], format: format)
+    Result.new(filename: sanitized_filename, text: text[0, @max_text_chars])
   rescue PDF::Reader::Error, Zip::Error, Errno::ENOENT, Nokogiri::XML::SyntaxError, JSON::ParserError => e
     Rails.logger.warn("DocumentFileProcessor: #{e.class}: #{e.message}")
     raise Error, "The document could not be read."

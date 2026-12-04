@@ -13,7 +13,6 @@ class DocumentFileProcessorTest < ActiveSupport::TestCase
 
     assert_equal "notes.md", result.filename
     assert_equal "Project fact", result.text
-    assert_equal "md", result.format
   end
 
   test "normalizes JSON and caps extracted text" do
