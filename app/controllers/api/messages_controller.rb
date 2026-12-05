@@ -41,7 +41,7 @@ module Api
       begin
         processed_attachments = process_attachment_uploads!
         processed_images = processed_attachments.filter_map(&:image)
-        processed_pdfs = processed_attachments.filter_map(&:pdf_source)
+        processed_pdfs = processed_attachments.filter_map(&:document)
         answering_message = prepare_answering_message!(
           conversation, regenerating, processed_images, processed_pdfs, model_code: safe_model_code
         )
@@ -95,9 +95,30 @@ module Api
     end
 
     def create_user_message!(conversation, content, processed_images, processed_pdfs, model_code:)
-      conversation.transaction do
+      conversation.with_lock do
         conversation.apply_model_code(model_code)
-        message = conversation.messages.build(role: "user", content: content, pdf_sources: processed_pdfs.map(&:source))
+        first_message = conversation.messages.none?
+        project_sources = if first_message && conversation.project&.context_file_sources.present?
+          conversation.project.context_file_sources.map { |source| source.slice("filename", "text") }
+        else
+          []
+        end
+        message = conversation.messages.build(
+          role: "user",
+          content: content,
+          pdf_sources: processed_pdfs.map(&:source),
+          project_sources: project_sources
+        )
+        if first_message && conversation.project
+          message.images.attach(conversation.project.context_images.blobs.map { |blob|
+            {
+              io: StringIO.new(blob.download),
+              filename: blob.filename,
+              content_type: blob.content_type,
+              identify: false
+            }
+          })
+        end
         message.images.attach(processed_images.map(&:attachable))
         message.save!
         message
@@ -105,10 +126,17 @@ module Api
     end
 
     def process_attachment_uploads!
-      text_limit = PdfAttachmentProcessor.text_limit(params[:pdf_text_limit].presence || PdfAttachmentProcessor::DEFAULT_TEXT_CHARS)
+      text_limit = DocumentFileProcessor.text_limit(params[:pdf_text_limit].presence || DocumentFileProcessor::DEFAULT_TEXT_CHARS)
       attachment_uploads.each_with_object([]) do |upload, processed|
-        remaining = text_limit - processed.filter_map(&:pdf_source).sum { |result| result.text.length }
-        processed << MessageAttachmentProcessor.call(upload: upload, max_pdf_text_chars: remaining)
+        remaining = text_limit - processed.filter_map(&:document).sum { |result| result.text.length }
+        if remaining <= 0
+          raise DocumentFileProcessor::Error, "The combined PDF text exceeds the selected limit."
+        end
+        processed << FileProcessor.call(
+          upload: upload,
+          max_document_text_chars: remaining,
+          allowed_document_formats: [ "pdf" ]
+        )
       end
     end
 

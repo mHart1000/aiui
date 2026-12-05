@@ -1,7 +1,7 @@
 require "test_helper"
 require "tempfile"
 
-class PdfAttachmentProcessorTest < ActiveSupport::TestCase
+class DocumentFileProcessorPdfTest < ActiveSupport::TestCase
   def uploaded_file(bytes, filename: "document.pdf", type: "application/pdf")
     tempfile = Tempfile.new([ "pdf-upload", ".pdf" ], binmode: true)
     tempfile.write(bytes)
@@ -35,7 +35,7 @@ class PdfAttachmentProcessorTest < ActiveSupport::TestCase
 
   test "extracts text based on PDF bytes rather than the declared MIME type" do
     upload = uploaded_file(simple_pdf("Read this report"), filename: "../report.pdf", type: "image/png")
-    result = PdfAttachmentProcessor.call(upload: upload, max_text_chars: 1_000)
+    result = DocumentFileProcessor.call(upload: upload, max_text_chars: 1_000, allowed_formats: [ "pdf" ])
 
     assert_equal "report.pdf", result.filename
     assert_includes result.text, "Read this report"
@@ -45,7 +45,7 @@ class PdfAttachmentProcessorTest < ActiveSupport::TestCase
 
   test "caps extracted text at the requested user limit" do
     upload = uploaded_file(simple_pdf("x" * 2_000))
-    result = PdfAttachmentProcessor.call(upload: upload, max_text_chars: 1_000)
+    result = DocumentFileProcessor.call(upload: upload, max_text_chars: 1_000, allowed_formats: [ "pdf" ])
 
     assert_equal 1_000, result.text.length
   ensure
@@ -55,7 +55,7 @@ class PdfAttachmentProcessorTest < ActiveSupport::TestCase
   test "rejects PDFs without extractable text" do
     upload = uploaded_file(simple_pdf(""))
 
-    error = assert_raises(PdfAttachmentProcessor::Error) { PdfAttachmentProcessor.call(upload: upload) }
+    error = assert_raises(DocumentFileProcessor::Error) { DocumentFileProcessor.call(upload: upload, allowed_formats: [ "pdf" ]) }
     assert_match(/does not contain extractable text/, error.message)
   ensure
     upload&.tempfile&.close!
@@ -64,8 +64,8 @@ class PdfAttachmentProcessorTest < ActiveSupport::TestCase
   test "rejects non-PDF bytes even when declared as a PDF" do
     upload = uploaded_file("not a PDF")
 
-    error = assert_raises(PdfAttachmentProcessor::Error) { PdfAttachmentProcessor.call(upload: upload) }
-    assert_match(/must be PDFs/, error.message)
+    error = assert_raises(DocumentFileProcessor::Error) { DocumentFileProcessor.call(upload: upload, allowed_formats: [ "pdf" ]) }
+    assert_match(/not a valid PDF/, error.message)
   ensure
     upload&.tempfile&.close!
   end
