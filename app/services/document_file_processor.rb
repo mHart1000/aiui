@@ -6,6 +6,8 @@ require "zip"
 class DocumentFileProcessor
   MAX_BYTES = 8.megabytes
   MAX_PDF_PAGES = 300
+  MAX_DOCX_ENTRIES = 2_000
+  MAX_DOCX_UNCOMPRESSED_BYTES = 64.megabytes
   MIN_TEXT_CHARS = 1_000
   DEFAULT_TEXT_CHARS = 128_000
   MAX_TEXT_CHARS = 512_000
@@ -88,6 +90,7 @@ class DocumentFileProcessor
     when "pdf"
       extract_pdf
     when "docx"
+      validate_docx_archive!
       Docx::Document.open(@upload.tempfile.path).paragraphs.map(&:text).reject(&:empty?).join("\n\n")
     when "json"
       raw = File.read(@upload.tempfile.path, encoding: "bom|utf-8")
@@ -117,6 +120,18 @@ class DocumentFileProcessor
       text << separator << page_text[0, available]
     end
     text
+  end
+
+  def validate_docx_archive!
+    Zip::File.open(@upload.tempfile.path) do |archive|
+      entries = archive.entries
+      if entries.length > MAX_DOCX_ENTRIES
+        raise Error, "DOCX files can contain at most #{MAX_DOCX_ENTRIES} archive entries."
+      end
+      if entries.sum(&:size) > MAX_DOCX_UNCOMPRESSED_BYTES
+        raise Error, "DOCX files can expand to at most #{MAX_DOCX_UNCOMPRESSED_BYTES / 1.megabyte} MiB."
+      end
+    end
   end
 
   def detected_type

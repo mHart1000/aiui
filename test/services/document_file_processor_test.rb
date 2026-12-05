@@ -36,4 +36,28 @@ class DocumentFileProcessorTest < ActiveSupport::TestCase
     end
     assert_match(/does not contain extractable text/, error.message)
   end
+
+  test "rejects DOCX archives that exceed decompression limits" do
+    processor = DocumentFileProcessor.new(
+      upload: upload("zip", filename: "notes.docx"),
+      max_text_chars: DocumentFileProcessor::DEFAULT_TEXT_CHARS,
+      allowed_formats: [ "docx" ]
+    )
+    oversized = Struct.new(:entries).new([
+      Struct.new(:size).new(DocumentFileProcessor::MAX_DOCX_UNCOMPRESSED_BYTES + 1)
+    ])
+
+    Zip::File.stub(:open, ->(_path, &block) { block.call(oversized) }) do
+      error = assert_raises(DocumentFileProcessor::Error) { processor.send(:validate_docx_archive!) }
+      assert_match(/expand to at most/, error.message)
+    end
+
+    crowded = Struct.new(:entries).new(
+      Array.new(DocumentFileProcessor::MAX_DOCX_ENTRIES + 1) { Struct.new(:size).new(0) }
+    )
+    Zip::File.stub(:open, ->(_path, &block) { block.call(crowded) }) do
+      error = assert_raises(DocumentFileProcessor::Error) { processor.send(:validate_docx_archive!) }
+      assert_match(/archive entries/, error.message)
+    end
+  end
 end
