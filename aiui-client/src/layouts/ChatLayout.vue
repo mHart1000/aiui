@@ -391,8 +391,8 @@ export default {
         if (!this.projectDraft.skill_ids.length) payload.append('project[skill_ids][]', '')
         this.projectContextFiles.forEach(file => payload.append('project[context_files][]', file))
         this.removedProjectContextFileIds.forEach(id => payload.append('project[remove_context_file_ids][]', id))
-        if (this.editingProjectId) await api.patch(`/api/projects/${this.editingProjectId}`, payload)
-        else await api.post('/api/projects', payload)
+if (this.editingProjectId) await api.patch(`/api/projects/${this.editingProjectId}`, payload, { headers: { 'Content-Type': 'multipart/form-data' } })
+        else await api.post('/api/projects', payload, { headers: { 'Content-Type': 'multipart/form-data' } })
         await this.getProjects()
         this.projectEditorOpen = false
       } catch (error) {
