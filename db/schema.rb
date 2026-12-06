@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -75,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_000000) do
     t.string "persona_label"
     t.string "persona_version"
     t.json "pi_data"
+    t.jsonb "project_sources", default: [], null: false
     t.integer "prompt_tokens"
     t.string "role", null: false
     t.jsonb "skill_versions"
@@ -87,6 +88,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_000000) do
   end
 
   create_table "projects", force: :cascade do |t|
+    t.jsonb "context_file_sources", default: [], null: false
     t.datetime "created_at", null: false
     t.text "description", default: "", null: false
     t.string "name", null: false

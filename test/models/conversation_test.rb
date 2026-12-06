@@ -246,7 +246,11 @@ class ConversationTest < ActiveSupport::TestCase
   # fork_at
   test "fork_at copies messages up to and including the given one" do
     @conversation.save!
-    first = @conversation.messages.create!(role: "user", content: "one")
+    first = @conversation.messages.create!(
+      role: "user",
+      content: "one",
+      project_sources: [ { "filename" => "brief.md", "text" => "Stable project fact" } ]
+    )
     second = @conversation.messages.create!(role: "assistant", content: "two")
     @conversation.messages.create!(role: "user", content: "three")
     @conversation.messages.create!(role: "assistant", content: "four")
@@ -256,6 +260,7 @@ class ConversationTest < ActiveSupport::TestCase
     assert_equal [ "one", "two" ], copied.map(&:content)
     assert_equal [ "user", "assistant" ], copied.map(&:role)
     assert_equal first.reload.created_at, copied.first.created_at
+    assert_equal first.project_sources, copied.first.project_sources
   end
 
   test "fork_at carries over message metadata" do

@@ -21,11 +21,42 @@ class Api::MessagesControllerTest < ActiveSupport::TestCase
   end
 
   def teardown
+    ActiveStorage::Attachment.delete_all
+    ActiveStorage::Blob.delete_all
     Message.delete_all
     Conversation.delete_all
     Skill.delete_all
     Project.delete_all
     User.delete_all
+  end
+
+  test "snapshots the project file only onto the first user message" do
+    project = @user.projects.create!(name: "File project", context_file_sources: [
+      { "id" => SecureRandom.uuid, "filename" => "brief.txt", "text" => "Original project fact" },
+      { "id" => SecureRandom.uuid, "filename" => "notes.md", "text" => "Second project fact" }
+    ])
+    project.context_images.attach(
+      io: File.open(Rails.root.join("test/fixtures/files/small.png")),
+      filename: "small.png",
+      content_type: "image/png"
+    )
+    conversation = @user.conversations.create!(project: project)
+    controller = build_controller(conversation, regenerating: false)
+
+    first = controller.send(:create_user_message!, conversation, "First", [], [], model_code: nil)
+    project.update!(context_file_sources: [
+      { "id" => SecureRandom.uuid, "filename" => "changed.txt", "text" => "Changed project fact" }
+    ])
+    project.context_images.purge
+    second = controller.send(:create_user_message!, conversation, "Second", [], [], model_code: nil)
+
+    assert_equal [
+      { "filename" => "brief.txt", "text" => "Original project fact" },
+      { "filename" => "notes.md", "text" => "Second project fact" }
+    ], first.project_sources
+    assert_empty second.project_sources
+    assert_equal [ "small.png" ], first.reload.images.map { |image| image.filename.to_s }
+    assert_empty second.images
   end
 
   # Build a minimal controller instance with enough stubbing to run

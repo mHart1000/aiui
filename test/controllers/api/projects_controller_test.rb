@@ -34,6 +34,31 @@ class Api::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "", @project.reload.description
   end
 
+  test "uploads serializes and individually removes project context files" do
+    uploads = [
+      fixture_file_upload("sample.txt", "text/plain"),
+      fixture_file_upload("sample.md", "text/markdown"),
+      fixture_file_upload("small.png", "image/png")
+    ]
+
+    patch "/api/projects/#{@project.id}", params: { project: { context_files: uploads } }, headers: @headers
+    assert_response :success
+    assert_equal [ "sample.txt", "sample.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
+    assert response.parsed_body["context_files"].last["image"]
+    image_id = response.parsed_body["context_files"].last.fetch("id")
+    sources = @project.reload.context_file_sources
+    assert_equal [ "plain text fixture sentinel SENTINEL123", "# Title\n\nMarkdown body SENTINEL456" ], sources.pluck("text")
+
+    patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ sources.first.fetch("id") ] } }, headers: @headers
+    assert_response :success
+    assert_equal [ "sample.md", "small.png" ], response.parsed_body["context_files"].pluck("filename")
+    assert_equal [ "# Title\n\nMarkdown body SENTINEL456" ], @project.reload.context_file_sources.pluck("text")
+
+    patch "/api/projects/#{@project.id}", params: { project: { remove_context_file_ids: [ image_id ] } }, headers: @headers
+    assert_response :success
+    assert_equal [ "sample.md" ], response.parsed_body["context_files"].pluck("filename")
+  end
+
   test "pi mode requires a repo path and preserves its settings when disabled" do
     patch "/api/projects/#{@project.id}", params: { project: { pi_mode: true } }, headers: @headers, as: :json
     assert_response :unprocessable_entity
