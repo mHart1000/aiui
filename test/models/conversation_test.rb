@@ -286,6 +286,22 @@ class ConversationTest < ActiveSupport::TestCase
     assert_equal({ "activities" => [ { "tool" => "read", "target" => "README.md" } ], "segments" => [ { "offset" => 1 } ] }, copy.pi_data)
   end
 
+  test "fork_at preserves project_sources on the first user message" do
+    project = @user.projects.create!(name: "Project Alpha")
+    @conversation.project = project
+    @conversation.save!
+    sources = [ { "filename" => "brief.md", "text" => "Stable project fact" } ]
+    @conversation.messages.create!(role: "user", content: "q", project_sources: sources)
+    answer = @conversation.messages.create!(role: "assistant", content: "a")
+
+    forked = @conversation.fork_at(answer)
+    copied_first = forked.messages.order(:created_at, :id).first
+
+    assert_equal project.id, forked.project_id
+    assert_equal sources, copied_first.project_sources
+    assert_includes copied_first.to_ai_payload[:content], "Stable project fact"
+  end
+
   test "fork_at leaves the source conversation untouched" do
     @conversation.save!
     @conversation.messages.create!(role: "user", content: "one")
