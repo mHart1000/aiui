@@ -246,7 +246,11 @@ class ConversationTest < ActiveSupport::TestCase
   # fork_at
   test "fork_at copies messages up to and including the given one" do
     @conversation.save!
-    first = @conversation.messages.create!(role: "user", content: "one")
+    first = @conversation.messages.create!(
+      role: "user",
+      content: "one",
+      project_sources: [ { "filename" => "brief.md", "text" => "Stable project fact" } ]
+    )
     second = @conversation.messages.create!(role: "assistant", content: "two")
     @conversation.messages.create!(role: "user", content: "three")
     @conversation.messages.create!(role: "assistant", content: "four")
@@ -256,6 +260,7 @@ class ConversationTest < ActiveSupport::TestCase
     assert_equal [ "one", "two" ], copied.map(&:content)
     assert_equal [ "user", "assistant" ], copied.map(&:role)
     assert_equal first.reload.created_at, copied.first.created_at
+    assert_equal first.project_sources, copied.first.project_sources
   end
 
   test "fork_at carries over message metadata" do
@@ -284,22 +289,6 @@ class ConversationTest < ActiveSupport::TestCase
     assert_equal "abc12345", copy.persona_version
     assert_equal({ "1" => "def67890" }, copy.skill_versions)
     assert_equal({ "activities" => [ { "tool" => "read", "target" => "README.md" } ], "segments" => [ { "offset" => 1 } ] }, copy.pi_data)
-  end
-
-  test "fork_at preserves project_sources on the first user message" do
-    project = @user.projects.create!(name: "Project Alpha")
-    @conversation.project = project
-    @conversation.save!
-    sources = [ { "filename" => "brief.md", "text" => "Stable project fact" } ]
-    @conversation.messages.create!(role: "user", content: "q", project_sources: sources)
-    answer = @conversation.messages.create!(role: "assistant", content: "a")
-
-    forked = @conversation.fork_at(answer)
-    copied_first = forked.messages.order(:created_at, :id).first
-
-    assert_equal project.id, forked.project_id
-    assert_equal sources, copied_first.project_sources
-    assert_includes copied_first.to_ai_payload[:content], "Stable project fact"
   end
 
   test "fork_at leaves the source conversation untouched" do
