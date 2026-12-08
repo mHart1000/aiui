@@ -157,7 +157,7 @@ GEM
       multi_xml (>= 0.5.2)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (2.2.2)
+    image_processing (2.3.0)
     io-console (0.9.5)
     irb (1.19.0)
       pp (>= 0.6.0)
@@ -390,7 +390,7 @@ DEPENDENCIES
   docx (~> 0.8)
   dotenv-rails
   httparty (~> 0.25.1)
-  image_processing (~> 2.2)
+  image_processing (~> 2.3)
   minitest (~> 5.22)
   neighbor (~> 1.2)
   pdf-reader (~> 2.16)
