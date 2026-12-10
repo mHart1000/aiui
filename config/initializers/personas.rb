@@ -110,4 +110,11 @@ Rails.application.config.to_prepare do
     description: "Answers in the controlled, concise style of ASD-STE100 Simplified Technical English.",
     path: Rails.root.join("persona", "asd-ste100.md")
   )
+
+  Persona.register(
+    id: "intelligible",
+    name: "Intelligible",
+    description: "A custom intelligible persona.",
+    path: Rails.root.join("persona", "intelligible.md")
+  )
 end

@@ -34,6 +34,7 @@ class PersonaTest < ActiveSupport::TestCase
     assert_includes ids, "caveman"
     assert_includes ids, "professor"
     assert_includes ids, "asd-ste100"
+    assert_includes ids, "intelligible"
   end
 
   test "load returns content and 8-char sha version" do
