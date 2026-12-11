@@ -16,7 +16,7 @@ export function useStreamingChat() {
   let currentReader = null
   let streamTimeoutId = null
 
-  const STREAM_TIMEOUT_MS = 120000
+  const STREAM_TIMEOUT_MS = 480000
 
   function requestError(payload, fallback) {
     const details = payload?.error ?? payload
@@ -45,7 +45,7 @@ export function useStreamingChat() {
       clearTimeout(streamTimeoutId)
       streamTimeoutId = setTimeout(() => {
         cleanup()
-        const timeoutError = new Error('Stream timeout - no data received for 2 minutes')
+        const timeoutError = new Error('Stream timeout - no data received for 8 minutes')
         timeoutError.streamStarted = streamStarted
         error.value = timeoutError
         loadingPhase.value = 'idle'
