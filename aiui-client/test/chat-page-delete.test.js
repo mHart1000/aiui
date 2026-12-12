@@ -113,3 +113,11 @@ test('opening a conversation from a new chat closes a stale dialog', async () =>
   await page.watch['$route.params.id'].handler.call(state, '2', undefined)
   assert.equal(state.deleteMessageOpen, false)
 })
+
+test('recording a newly created conversation in the route does not reload it', async () => {
+  const state = context()
+  state.conversationId = 2
+  state.loadConversation = async () => { state.loaded = true }
+  await page.watch['$route.params.id'].handler.call(state, '2', undefined)
+  assert.equal(state.loaded, undefined)
+})
