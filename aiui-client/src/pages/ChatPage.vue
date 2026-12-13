@@ -854,8 +854,9 @@ export default {
         if (oldId !== undefined && String(newId || '') !== String(oldId || '')) this.clearAttachments()
         if (oldId !== undefined && String(newId || '') !== String(oldId || '')) this.webSearchSync = Promise.resolve(true)
         if (newId) {
+          const conversationChanged = String(this.conversationId || '') !== String(newId)
           this.conversationId = newId
-          await this.loadConversation()
+          if (conversationChanged) await this.loadConversation()
         } else {
           this.conversationId = null
           this.messages = []
@@ -1534,6 +1535,7 @@ export default {
           conversation: { project_id: this.$route.query.project || null }
         })
         this.conversationId = convRes.data.id
+        await this.$router.replace(`/chat/${this.conversationId}`)
 
         // Toolbar settings chosen before the first send are applied here.
         const initial = {
