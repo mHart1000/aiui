@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    Ascii85 (2.0.1)
+    Ascii85 (3.0.0)
     action_text-trix (2.1.19)
       railties
     actioncable (8.1.4.1)
@@ -76,7 +76,7 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
-    afm (1.0.0)
+    afm (1.0.1)
     ast (2.4.3)
     base64 (0.3.0)
     bcrypt (3.1.22)
@@ -150,7 +150,7 @@ GEM
     ffi (1.17.4-x86_64-linux-musl)
     globalid (1.4.0)
       activesupport (>= 6.1)
-    hashery (2.1.2)
+    hashery (2.2.2)
     httparty (0.25.1)
       csv
       mini_mime (>= 1.0.0)
@@ -222,8 +222,8 @@ GEM
     parser (3.3.10.0)
       ast (~> 2.4.1)
       racc
-    pdf-reader (2.16.0)
-      Ascii85 (>= 1.0, < 3.0, != 2.0.0)
+    pdf-reader (2.17.0)
+      Ascii85 (>= 1.0, < 4.0, != 2.0.0)
       afm (>= 0.2.1, < 2)
       hashery (~> 2.0)
       ttfunk
@@ -393,7 +393,7 @@ DEPENDENCIES
   image_processing (~> 2.3)
   minitest (~> 5.22)
   neighbor (~> 1.2)
-  pdf-reader (~> 2.16)
+  pdf-reader (~> 2.17)
   pg (~> 1.7)
   pry-rails
   puma (>= 5.0)
